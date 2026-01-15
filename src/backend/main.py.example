@@ -1,0 +1,169 @@
+# FastAPI Backend Example for SQLGlot Translator
+# Host this separately on Railway, Render, or your own server
+# 
+# Install dependencies:
+#   pip install fastapi uvicorn sqlglot python-multipart
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Optional, List
+import sqlglot
+from sqlglot import exp
+
+app = FastAPI(title="SQLGlot Translator API")
+
+# CORS middleware for frontend access
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure for your domain in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TranslationOptions(BaseModel):
+    uppercaseIdentifiers: bool = True
+    convertDistinctToApprox: bool = True
+    optimizeForSnowflake: bool = True
+    formatOutput: bool = True
+
+
+class TranslationRequest(BaseModel):
+    sql: str
+    options: TranslationOptions
+
+
+class ASTInfo(BaseModel):
+    tables: List[str]
+    columns: List[str]
+    operations: List[str]
+
+
+class TranslationResponse(BaseModel):
+    success: bool
+    originalSql: str
+    translatedSql: str
+    warnings: Optional[List[str]] = None
+    errors: Optional[List[str]] = None
+    astInfo: Optional[ASTInfo] = None
+
+
+def uppercase_identifiers(expression: exp.Expression) -> exp.Expression:
+    """Transform all identifiers to UPPER_CASE"""
+    if isinstance(expression, exp.Identifier):
+        return exp.Identifier(this=expression.name.upper(), quoted=expression.quoted)
+    return expression
+
+
+def convert_distinct_to_approx(expression: exp.Expression) -> exp.Expression:
+    """Convert COUNT(DISTINCT x) to APPROX_COUNT_DISTINCT(x)"""
+    if isinstance(expression, exp.Count) and expression.args.get("distinct"):
+        return exp.Anonymous(
+            this="APPROX_COUNT_DISTINCT",
+            expressions=expression.expressions
+        )
+    return expression
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "version": "1.0.0"}
+
+
+@app.post("/translate", response_model=TranslationResponse)
+async def translate_sql(request: TranslationRequest):
+    warnings = []
+    errors = []
+    tables = []
+    columns = []
+    operations = []
+    
+    try:
+        # Parse T-SQL
+        parsed = sqlglot.parse(request.sql, read="tsql")
+        
+        if not parsed:
+            return TranslationResponse(
+                success=False,
+                originalSql=request.sql,
+                translatedSql="",
+                errors=["Failed to parse SQL"]
+            )
+        
+        result_parts = []
+        
+        for statement in parsed:
+            if statement is None:
+                continue
+                
+            # Collect AST info
+            for table in statement.find_all(exp.Table):
+                tables.append(table.name)
+            
+            for column in statement.find_all(exp.Column):
+                columns.append(column.name)
+            
+            # Detect operations
+            if isinstance(statement, exp.Select):
+                operations.append("SELECT")
+            elif isinstance(statement, exp.Insert):
+                operations.append("INSERT")
+            elif isinstance(statement, exp.Update):
+                operations.append("UPDATE")
+            elif isinstance(statement, exp.Delete):
+                operations.append("DELETE")
+            
+            # Apply transformations
+            if request.options.uppercaseIdentifiers:
+                statement = statement.transform(uppercase_identifiers)
+            
+            if request.options.convertDistinctToApprox:
+                statement = statement.transform(convert_distinct_to_approx)
+                if "APPROX_COUNT_DISTINCT" in statement.sql(dialect="snowflake"):
+                    warnings.append("Converted COUNT(DISTINCT) to APPROX_COUNT_DISTINCT")
+            
+            # Transpile to Snowflake
+            snowflake_sql = statement.sql(
+                dialect="snowflake",
+                pretty=request.options.formatOutput
+            )
+            
+            result_parts.append(snowflake_sql)
+        
+        translated = ";\n".join(result_parts)
+        if not translated.endswith(";"):
+            translated += ";"
+        
+        return TranslationResponse(
+            success=True,
+            originalSql=request.sql,
+            translatedSql=translated,
+            warnings=warnings if warnings else None,
+            astInfo=ASTInfo(
+                tables=list(set(tables)),
+                columns=list(set(columns)),
+                operations=list(set(operations))
+            )
+        )
+        
+    except sqlglot.errors.ParseError as e:
+        return TranslationResponse(
+            success=False,
+            originalSql=request.sql,
+            translatedSql="",
+            errors=[f"Parse error: {str(e)}"]
+        )
+    except Exception as e:
+        return TranslationResponse(
+            success=False,
+            originalSql=request.sql,
+            translatedSql="",
+            errors=[f"Translation error: {str(e)}"]
+        )
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
