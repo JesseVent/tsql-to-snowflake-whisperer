@@ -1,0 +1,182 @@
+import { useState, useCallback } from "react";
+import { CodeEditor } from "./CodeEditor";
+import { OptionsPanel } from "./OptionsPanel";
+import { WarningsPanel } from "./WarningsPanel";
+import { Button } from "@/components/ui/button";
+import { TranslationOptions, TranslationResponse } from "@/types/sql";
+import { translateSQL } from "@/lib/api";
+import { 
+  Play, 
+  Copy, 
+  Trash2, 
+  Check, 
+  Loader2,
+  FileCode
+} from "lucide-react";
+import { toast } from "sonner";
+
+const SAMPLE_TSQL = `-- Sample T-SQL Query
+SELECT TOP 100
+    [customer_id],
+    [first_name],
+    [last_name],
+    COUNT(DISTINCT [order_id]) as order_count,
+    SUM([total_amount]) as total_spent
+FROM [dbo].[customers] c WITH (NOLOCK)
+LEFT JOIN [dbo].[orders] o ON c.[customer_id] = o.[customer_id]
+WHERE c.[created_date] >= DATEADD(month, -6, GETDATE())
+    AND c.[status] = 'active'
+GROUP BY [customer_id], [first_name], [last_name]
+ORDER BY total_spent DESC;`;
+
+const defaultOptions: TranslationOptions = {
+  uppercaseIdentifiers: true,
+  convertDistinctToApprox: true,
+  optimizeForSnowflake: true,
+  formatOutput: true,
+};
+
+export function TranslatorPanel() {
+  const [inputSQL, setInputSQL] = useState("");
+  const [outputSQL, setOutputSQL] = useState("");
+  const [options, setOptions] = useState<TranslationOptions>(defaultOptions);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<TranslationResponse | null>(null);
+
+  const handleTranslate = useCallback(async () => {
+    if (!inputSQL.trim()) {
+      toast.error("Please enter some SQL to translate");
+      return;
+    }
+
+    setIsTranslating(true);
+    try {
+      const response = await translateSQL({ sql: inputSQL, options });
+      setResult(response);
+      setOutputSQL(response.translatedSql);
+      
+      if (response.success) {
+        toast.success("Translation complete!");
+      } else {
+        toast.error("Translation failed");
+      }
+    } catch (error) {
+      toast.error("An error occurred during translation");
+      console.error(error);
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [inputSQL, options]);
+
+  const handleCopy = useCallback(async () => {
+    if (!outputSQL) return;
+    
+    await navigator.clipboard.writeText(outputSQL);
+    setCopied(true);
+    toast.success("Copied to clipboard!");
+    setTimeout(() => setCopied(false), 2000);
+  }, [outputSQL]);
+
+  const handleClear = useCallback(() => {
+    setInputSQL("");
+    setOutputSQL("");
+    setResult(null);
+  }, []);
+
+  const handleLoadSample = useCallback(() => {
+    setInputSQL(SAMPLE_TSQL);
+    setOutputSQL("");
+    setResult(null);
+    toast.info("Sample T-SQL loaded");
+  }, []);
+
+  return (
+    <div className="flex flex-col h-full gap-4 p-4">
+      {/* Top toolbar */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={handleTranslate}
+            disabled={isTranslating || !inputSQL.trim()}
+            className="gap-2"
+          >
+            {isTranslating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Play className="w-4 h-4" />
+            )}
+            Translate
+          </Button>
+          
+          <Button
+            variant="secondary"
+            onClick={handleLoadSample}
+            className="gap-2"
+          >
+            <FileCode className="w-4 h-4" />
+            Load Sample
+          </Button>
+          
+          <Button
+            variant="ghost"
+            onClick={handleClear}
+            disabled={!inputSQL && !outputSQL}
+          >
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
+
+        <Button
+          variant="secondary"
+          onClick={handleCopy}
+          disabled={!outputSQL}
+          className="gap-2"
+        >
+          {copied ? (
+            <Check className="w-4 h-4 text-success" />
+          ) : (
+            <Copy className="w-4 h-4" />
+          )}
+          {copied ? "Copied!" : "Copy Output"}
+        </Button>
+      </div>
+
+      {/* Main content */}
+      <div className="flex flex-1 gap-4 min-h-0">
+        {/* Left side - Input + Options */}
+        <div className="flex flex-col flex-1 gap-4 min-w-0">
+          <div className="flex-1 border border-border rounded-lg overflow-hidden glow-border">
+            <CodeEditor
+              value={inputSQL}
+              onChange={setInputSQL}
+              placeholder="Enter T-SQL query here..."
+              language="tsql"
+              label="Input"
+            />
+          </div>
+          
+          <OptionsPanel options={options} onChange={setOptions} />
+        </div>
+
+        {/* Right side - Output + Warnings */}
+        <div className="flex flex-col flex-1 gap-4 min-w-0">
+          <div className="flex-1 border border-border rounded-lg overflow-hidden glow-border">
+            <CodeEditor
+              value={outputSQL}
+              readOnly
+              placeholder="Translated Snowflake SQL will appear here..."
+              language="snowflake"
+              label="Output"
+            />
+          </div>
+          
+          <WarningsPanel 
+            warnings={result?.warnings} 
+            errors={result?.errors} 
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
