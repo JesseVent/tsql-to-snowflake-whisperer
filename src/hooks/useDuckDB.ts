@@ -242,6 +242,86 @@ export function useDuckDB() {
     }
   }, []);
 
+  const exportDatabase = useCallback(async (): Promise<Blob> => {
+    if (!dbRef.current || !connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    // Export to parquet files in memory and create a bundle
+    const exportData: { tables: Record<string, any[]> } = { tables: {} };
+    
+    for (const table of tables) {
+      const result = await connRef.current.query(`SELECT * FROM "${table.name}"`);
+      const rows = result.toArray().map(row => {
+        const obj: Record<string, any> = {};
+        table.columns.forEach(col => {
+          obj[col.name] = row[col.name];
+        });
+        return obj;
+      });
+      exportData.tables[table.name] = rows;
+    }
+
+    // Also include schema
+    const schemaData: Record<string, { columns: { name: string; type: string }[] }> = {};
+    for (const table of tables) {
+      schemaData[table.name] = { columns: table.columns };
+    }
+
+    const exportBundle = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      schema: schemaData,
+      data: exportData.tables,
+    };
+
+    return new Blob([JSON.stringify(exportBundle, null, 2)], { type: 'application/json' });
+  }, [tables]);
+
+  const importDatabase = useCallback(async (file: File): Promise<void> => {
+    if (!connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    const text = await file.text();
+    const bundle = JSON.parse(text);
+
+    if (!bundle.version || !bundle.schema || !bundle.data) {
+      throw new Error('Invalid database export file');
+    }
+
+    // Create tables and import data
+    for (const [tableName, tableSchema] of Object.entries(bundle.schema as Record<string, { columns: { name: string; type: string }[] }>)) {
+      const columns = tableSchema.columns.map(col => `"${col.name}" ${col.type}`).join(', ');
+      await connRef.current.query(`CREATE OR REPLACE TABLE "${tableName}" (${columns})`);
+
+      const data = bundle.data[tableName] as any[];
+      if (data && data.length > 0) {
+        const colNames = tableSchema.columns.map(c => `"${c.name}"`).join(', ');
+        
+        // Insert in batches
+        const batchSize = 100;
+        for (let i = 0; i < data.length; i += batchSize) {
+          const batch = data.slice(i, i + batchSize);
+          const values = batch.map(row => {
+            const vals = tableSchema.columns.map(col => {
+              const value = row[col.name];
+              if (value === null || value === undefined) return 'NULL';
+              if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+              if (typeof value === 'number') return String(value);
+              return `'${String(value).replace(/'/g, "''")}'`;
+            });
+            return `(${vals.join(', ')})`;
+          });
+          
+          await connRef.current.query(`INSERT INTO "${tableName}" (${colNames}) VALUES ${values.join(', ')}`);
+        }
+      }
+    }
+
+    await refreshTables();
+  }, [refreshTables]);
+
   return {
     ...state,
     tables,
@@ -249,6 +329,8 @@ export function useDuckDB() {
     loadFile,
     dropTable,
     refreshTables,
+    exportDatabase,
+    importDatabase,
     db: dbRef.current,
   };
 }
