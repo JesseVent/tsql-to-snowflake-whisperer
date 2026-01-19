@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { CodeEditor } from "./CodeEditor";
 import { OptionsPanel } from "./OptionsPanel";
 import { WarningsPanel } from "./WarningsPanel";
+import { BatchUpload } from "./BatchUpload";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
 import { usePyodide } from "@/hooks/usePyodide";
@@ -13,7 +14,8 @@ import {
   Check, 
   Loader2,
   FileCode,
-  Zap
+  Zap,
+  Upload
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +48,7 @@ export function TranslatorPanel() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<TranslationResponse | null>(null);
+  const [showBatchUpload, setShowBatchUpload] = useState(false);
   
   const { ready: pyodideReady, loading: pyodideLoading, error: pyodideError, progress, runPython } = usePyodide();
 
@@ -153,6 +156,16 @@ export function TranslatorPanel() {
             <FileCode className="w-4 h-4" />
             Load Sample
           </Button>
+
+          <Button
+            variant="secondary"
+            onClick={() => setShowBatchUpload(true)}
+            disabled={!pyodideReady}
+            className="gap-2"
+          >
+            <Upload className="w-4 h-4" />
+            Batch Upload
+          </Button>
           
           <Button
             variant="ghost"
@@ -213,6 +226,16 @@ export function TranslatorPanel() {
           />
         </div>
       </div>
+
+      {/* Batch Upload Modal */}
+      {showBatchUpload && (
+        <BatchUpload
+          options={options}
+          runPython={runPython}
+          pyodideReady={pyodideReady}
+          onClose={() => setShowBatchUpload(false)}
+        />
+      )}
     </div>
   );
 }
