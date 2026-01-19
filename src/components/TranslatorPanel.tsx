@@ -4,16 +4,19 @@ import { OptionsPanel } from "./OptionsPanel";
 import { WarningsPanel } from "./WarningsPanel";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
-import { translateSQL } from "@/lib/api";
+import { usePyodide } from "@/hooks/usePyodide";
+import { translateWithSQLGlot } from "@/lib/sqlglotTranslator";
 import { 
   Play, 
   Copy, 
   Trash2, 
   Check, 
   Loader2,
-  FileCode
+  FileCode,
+  Zap
 } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 
 const SAMPLE_TSQL = `-- Sample T-SQL Query
 SELECT TOP 100
@@ -43,6 +46,8 @@ export function TranslatorPanel() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<TranslationResponse | null>(null);
+  
+  const { ready: pyodideReady, loading: pyodideLoading, error: pyodideError, progress, runPython } = usePyodide();
 
   const handleTranslate = useCallback(async () => {
     if (!inputSQL.trim()) {
@@ -50,16 +55,21 @@ export function TranslatorPanel() {
       return;
     }
 
+    if (!pyodideReady) {
+      toast.error("Python runtime is still loading...");
+      return;
+    }
+
     setIsTranslating(true);
     try {
-      const response = await translateSQL({ sql: inputSQL, options });
+      const response = await translateWithSQLGlot(inputSQL, options, runPython);
       setResult(response);
       setOutputSQL(response.translatedSql);
       
       if (response.success) {
         toast.success("Translation complete!");
       } else {
-        toast.error("Translation failed");
+        toast.error("Translation failed: " + (response.errors?.[0] || "Unknown error"));
       }
     } catch (error) {
       toast.error("An error occurred during translation");
@@ -67,7 +77,7 @@ export function TranslatorPanel() {
     } finally {
       setIsTranslating(false);
     }
-  }, [inputSQL, options]);
+  }, [inputSQL, options, pyodideReady, runPython]);
 
   const handleCopy = useCallback(async () => {
     if (!outputSQL) return;
@@ -93,12 +103,38 @@ export function TranslatorPanel() {
 
   return (
     <div className="flex flex-col h-full gap-4 p-4">
+      {/* Status bar */}
+      <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-muted/50 border border-border">
+        <div className="flex items-center gap-2">
+          {pyodideLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span className="text-sm text-muted-foreground">{progress}</span>
+            </>
+          ) : pyodideError ? (
+            <>
+              <div className="w-2 h-2 rounded-full bg-destructive" />
+              <span className="text-sm text-destructive">{pyodideError}</span>
+            </>
+          ) : (
+            <>
+              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-sm text-muted-foreground">SQLGlot Ready</span>
+            </>
+          )}
+        </div>
+        <Badge variant="outline" className="ml-auto text-xs">
+          <Zap className="w-3 h-3 mr-1" />
+          In-Browser Python
+        </Badge>
+      </div>
+
       {/* Top toolbar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Button
             onClick={handleTranslate}
-            disabled={isTranslating || !inputSQL.trim()}
+            disabled={isTranslating || !inputSQL.trim() || !pyodideReady}
             className="gap-2"
           >
             {isTranslating ? (
