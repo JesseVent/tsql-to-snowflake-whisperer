@@ -3,6 +3,7 @@ import { CodeEditor } from "./CodeEditor";
 import { OptionsPanel } from "./OptionsPanel";
 import { WarningsPanel } from "./WarningsPanel";
 import { BatchUpload } from "./BatchUpload";
+import { ExportMenu } from "./ExportMenu";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
 import { usePyodide } from "@/hooks/usePyodide";
@@ -176,19 +177,29 @@ export function TranslatorPanel() {
           </Button>
         </div>
 
-        <Button
-          variant="secondary"
-          onClick={handleCopy}
-          disabled={!outputSQL}
-          className="gap-2"
-        >
-          {copied ? (
-            <Check className="w-4 h-4 text-success" />
-          ) : (
-            <Copy className="w-4 h-4" />
-          )}
-          {copied ? "Copied!" : "Copy Output"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={handleCopy}
+            disabled={!outputSQL}
+            className="gap-2"
+          >
+            {copied ? (
+              <Check className="w-4 h-4 text-success" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            {copied ? "Copied!" : "Copy Output"}
+          </Button>
+
+          <ExportMenu
+            originalSql={inputSQL}
+            translatedSql={outputSQL}
+            options={options}
+            warnings={result?.warnings}
+            disabled={!outputSQL}
+          />
+        </div>
       </div>
 
       {/* Main content */}
