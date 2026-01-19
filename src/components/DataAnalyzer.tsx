@@ -67,6 +67,7 @@ export function DataAnalyzer() {
     dropTable,
     refreshTables,
     exportDatabase,
+    exportDatabaseAsSQLite,
     importDatabase,
     loadFromUrl,
     loadFromS3,
@@ -81,6 +82,7 @@ export function DataAnalyzer() {
   const [showFakeDataGenerator, setShowFakeDataGenerator] = useState(false);
   const [showExternalLoader, setShowExternalLoader] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingSQLite, setIsExportingSQLite] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
   const handleExecute = useCallback(async () => {
@@ -154,6 +156,30 @@ export function DataAnalyzer() {
       setIsExporting(false);
     }
   }, [tables, exportDatabase]);
+
+  const handleExportSQLite = useCallback(async () => {
+    if (tables.length === 0) {
+      toast.error('No tables to export');
+      return;
+    }
+
+    setIsExportingSQLite(true);
+    try {
+      const blob = await exportDatabaseAsSQLite();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `database_${new Date().toISOString().split('T')[0]}.sqlite`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Exported as SQLite database');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Export failed';
+      toast.error(message);
+    } finally {
+      setIsExportingSQLite(false);
+    }
+  }, [tables, exportDatabaseAsSQLite]);
 
   const handleImportDatabase = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -400,7 +426,20 @@ export function DataAnalyzer() {
                 ) : (
                   <HardDriveDownload className="w-4 h-4" />
                 )}
-                Export DB
+                Export JSON
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                disabled={!ready || tables.length === 0 || isExportingSQLite}
+                onClick={handleExportSQLite}
+              >
+                {isExportingSQLite ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Database className="w-4 h-4" />
+                )}
+                Export SQLite
               </Button>
               <input
                 type="file"
