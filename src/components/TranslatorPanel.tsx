@@ -4,6 +4,7 @@ import { OptionsPanel } from "./OptionsPanel";
 import { WarningsPanel } from "./WarningsPanel";
 import { BatchUpload } from "./BatchUpload";
 import { ExportMenu } from "./ExportMenu";
+import { DiffView } from "./DiffView";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
 import { usePyodide } from "@/hooks/usePyodide";
@@ -16,7 +17,8 @@ import {
   Loader2,
   FileCode,
   Zap,
-  Upload
+  Upload,
+  GitCompare
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +52,7 @@ export function TranslatorPanel() {
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<TranslationResponse | null>(null);
   const [showBatchUpload, setShowBatchUpload] = useState(false);
+  const [showDiffView, setShowDiffView] = useState(false);
   
   const { ready: pyodideReady, loading: pyodideLoading, error: pyodideError, progress, runPython } = usePyodide();
 
@@ -180,6 +183,16 @@ export function TranslatorPanel() {
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
+            onClick={() => setShowDiffView(true)}
+            disabled={!outputSQL || !inputSQL}
+            className="gap-2"
+          >
+            <GitCompare className="w-4 h-4" />
+            Diff View
+          </Button>
+
+          <Button
+            variant="secondary"
             onClick={handleCopy}
             disabled={!outputSQL}
             className="gap-2"
@@ -245,6 +258,15 @@ export function TranslatorPanel() {
           runPython={runPython}
           pyodideReady={pyodideReady}
           onClose={() => setShowBatchUpload(false)}
+        />
+      )}
+
+      {/* Diff View Modal */}
+      {showDiffView && (
+        <DiffView
+          original={inputSQL}
+          translated={outputSQL}
+          onClose={() => setShowDiffView(false)}
         />
       )}
     </div>
