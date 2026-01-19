@@ -37,9 +37,11 @@ import {
   FileSpreadsheet,
   RefreshCw,
   Download,
+  Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
+import { FakeDataGenerator } from './FakeDataGenerator';
 
 interface QueryResult {
   columns: string[];
@@ -67,6 +69,7 @@ export function DataAnalyzer() {
   const [queryError, setQueryError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [activeTab, setActiveTab] = useState<'results' | 'visualize'>('results');
+  const [showFakeDataGenerator, setShowFakeDataGenerator] = useState(false);
 
   const handleExecute = useCallback(async () => {
     if (!query.trim()) return;
@@ -307,6 +310,24 @@ export function DataAnalyzer() {
               </p>
             </CardContent>
           </Card>
+
+          {/* Generate Fake Data */}
+          <Card>
+            <CardContent className="p-3">
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                disabled={!ready}
+                onClick={() => setShowFakeDataGenerator(true)}
+              >
+                <Wand2 className="w-4 h-4" />
+                Generate Data
+              </Button>
+              <p className="text-[10px] text-muted-foreground text-center mt-2">
+                Create tables with fake data
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Main content */}
@@ -429,6 +450,14 @@ export function DataAnalyzer() {
           </div>
         </div>
       </div>
+
+      {/* Fake Data Generator Modal */}
+      <FakeDataGenerator
+        open={showFakeDataGenerator}
+        onOpenChange={setShowFakeDataGenerator}
+        runQuery={runQuery}
+        onComplete={refreshTables}
+      />
     </div>
   );
 }
