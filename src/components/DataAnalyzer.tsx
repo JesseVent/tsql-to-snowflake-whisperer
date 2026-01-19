@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useDuckDB } from '@/hooks/useDuckDB';
-import { CodeEditor } from './CodeEditor';
+import { SqlEditor } from './SqlEditor';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,6 +38,8 @@ import {
   RefreshCw,
   Download,
   Wand2,
+  HardDriveDownload,
+  HardDriveUpload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
@@ -61,6 +63,8 @@ export function DataAnalyzer() {
     loadFile,
     dropTable,
     refreshTables,
+    exportDatabase,
+    importDatabase,
   } = useDuckDB();
 
   const [query, setQuery] = useState('');
@@ -70,6 +74,8 @@ export function DataAnalyzer() {
   const [isUploading, setIsUploading] = useState(false);
   const [activeTab, setActiveTab] = useState<'results' | 'visualize'>('results');
   const [showFakeDataGenerator, setShowFakeDataGenerator] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const handleExecute = useCallback(async () => {
     if (!query.trim()) return;
@@ -144,6 +150,47 @@ export function DataAnalyzer() {
     URL.revokeObjectURL(url);
     toast.success('Exported to CSV');
   }, [result]);
+
+  const handleExportDatabase = useCallback(async () => {
+    if (tables.length === 0) {
+      toast.error('No tables to export');
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const blob = await exportDatabase();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `duckdb_export_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Database exported successfully');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Export failed';
+      toast.error(message);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [tables, exportDatabase]);
+
+  const handleImportDatabase = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    try {
+      await importDatabase(file);
+      toast.success('Database imported successfully');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Import failed';
+      toast.error(message);
+    } finally {
+      setIsImporting(false);
+      e.target.value = '';
+    }
+  }, [importDatabase]);
 
   const loadSampleQuery = useCallback(() => {
     if (tables.length > 0) {
@@ -328,6 +375,53 @@ export function DataAnalyzer() {
               </p>
             </CardContent>
           </Card>
+
+          {/* Export/Import Database */}
+          <Card>
+            <CardContent className="p-3 space-y-2">
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                disabled={!ready || tables.length === 0 || isExporting}
+                onClick={handleExportDatabase}
+              >
+                {isExporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <HardDriveDownload className="w-4 h-4" />
+                )}
+                Export DB
+              </Button>
+              <input
+                type="file"
+                id="db-import"
+                className="hidden"
+                accept=".json"
+                onChange={handleImportDatabase}
+                disabled={!ready || isImporting}
+              />
+              <label htmlFor="db-import">
+                <Button
+                  variant="outline"
+                  className="w-full gap-2"
+                  disabled={!ready || isImporting}
+                  asChild
+                >
+                  <span>
+                    {isImporting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <HardDriveUpload className="w-4 h-4" />
+                    )}
+                    Import DB
+                  </span>
+                </Button>
+              </label>
+              <p className="text-[10px] text-muted-foreground text-center">
+                Save & restore your data
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Main content */}
@@ -371,12 +465,13 @@ export function DataAnalyzer() {
               )}
             </div>
             <div className="flex-1 border border-border rounded-lg overflow-hidden">
-              <CodeEditor
+              <SqlEditor
                 value={query}
                 onChange={setQuery}
-                placeholder="Enter SQL query..."
-                language="snowflake"
+                placeholder="Enter SQL query... (Ctrl+Space for autocomplete)"
+                language="duckdb"
                 label="Query"
+                tables={tables}
               />
             </div>
           </div>
