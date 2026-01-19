@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as duckdb from '@duckdb/duckdb-wasm';
+import { createSQLiteBlob } from '@/lib/sqliteExport';
 
 interface DuckDBState {
   ready: boolean;
@@ -294,6 +295,33 @@ export function useDuckDB() {
     return new Blob([JSON.stringify(exportBundle, null, 2)], { type: 'application/json' });
   }, [tables]);
 
+  const exportDatabaseAsSQLite = useCallback(async (): Promise<Blob> => {
+    if (!dbRef.current || !connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    const tableData = [];
+    
+    for (const table of tables) {
+      const result = await connRef.current.query(`SELECT * FROM "${table.name}"`);
+      const rows = result.toArray().map(row => {
+        const obj: Record<string, any> = {};
+        table.columns.forEach(col => {
+          obj[col.name] = row[col.name];
+        });
+        return obj;
+      });
+      
+      tableData.push({
+        name: table.name,
+        columns: table.columns,
+        rows,
+      });
+    }
+
+    return createSQLiteBlob(tableData);
+  }, [tables]);
+
   const importDatabase = useCallback(async (file: File): Promise<void> => {
     if (!connRef.current) {
       throw new Error('DuckDB not initialized');
@@ -468,6 +496,7 @@ export function useDuckDB() {
     dropTable,
     refreshTables,
     exportDatabase,
+    exportDatabaseAsSQLite,
     importDatabase,
     loadFromUrl,
     loadFromS3,
