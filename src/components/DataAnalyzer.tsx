@@ -1,0 +1,447 @@
+import { useState, useCallback } from 'react';
+import { useDuckDB } from '@/hooks/useDuckDB';
+import { CodeEditor } from './CodeEditor';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
+  Play,
+  Upload,
+  Database,
+  Loader2,
+  Trash2,
+  Table as TableIcon,
+  BarChart3,
+  Clock,
+  FileSpreadsheet,
+  RefreshCw,
+  Download,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { DataVisualizer } from './DataVisualizer';
+
+interface QueryResult {
+  columns: string[];
+  rows: any[];
+  rowCount: number;
+  executionTime: number;
+}
+
+export function DataAnalyzer() {
+  const {
+    ready,
+    loading,
+    error,
+    progress,
+    tables,
+    runQuery,
+    loadFile,
+    dropTable,
+    refreshTables,
+  } = useDuckDB();
+
+  const [query, setQuery] = useState('');
+  const [result, setResult] = useState<QueryResult | null>(null);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'results' | 'visualize'>('results');
+
+  const handleExecute = useCallback(async () => {
+    if (!query.trim()) return;
+
+    setIsExecuting(true);
+    setQueryError(null);
+    setResult(null);
+
+    try {
+      const queryResult = await runQuery(query);
+      setResult(queryResult);
+      toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Query execution failed';
+      setQueryError(message);
+      toast.error(message);
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [query, runQuery]);
+
+  const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files?.length) return;
+
+    setIsUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        const tableName = await loadFile(file);
+        toast.success(`Loaded "${file.name}" as table "${tableName}"`);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load file';
+      toast.error(message);
+    } finally {
+      setIsUploading(false);
+      e.target.value = '';
+    }
+  }, [loadFile]);
+
+  const handleDropTable = useCallback(async (tableName: string) => {
+    try {
+      await dropTable(tableName);
+      toast.success(`Dropped table "${tableName}"`);
+    } catch (err) {
+      toast.error('Failed to drop table');
+    }
+  }, [dropTable]);
+
+  const handleExportCSV = useCallback(() => {
+    if (!result) return;
+
+    const headers = result.columns.join(',');
+    const rows = result.rows.map(row => 
+      result.columns.map(col => {
+        const val = row[col];
+        if (val === null || val === undefined) return '';
+        if (typeof val === 'string' && (val.includes(',') || val.includes('"'))) {
+          return `"${val.replace(/"/g, '""')}"`;
+        }
+        return String(val);
+      }).join(',')
+    );
+    
+    const csv = [headers, ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'query_result.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Exported to CSV');
+  }, [result]);
+
+  const loadSampleQuery = useCallback(() => {
+    if (tables.length > 0) {
+      setQuery(`SELECT * FROM "${tables[0].name}" LIMIT 100`);
+    } else {
+      setQuery(`-- Upload a CSV, Parquet, or JSON file to get started
+-- Then run queries like:
+-- SELECT * FROM your_table LIMIT 10
+-- SELECT column1, COUNT(*) FROM your_table GROUP BY column1
+-- SELECT * FROM your_table WHERE column > 100 ORDER BY column DESC`);
+    }
+  }, [tables]);
+
+  return (
+    <div className="flex flex-col h-full gap-4 p-4">
+      {/* Status bar */}
+      <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-muted/50 border border-border">
+        <div className="flex items-center gap-2">
+          {loading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span className="text-sm text-muted-foreground">{progress}</span>
+            </>
+          ) : error ? (
+            <>
+              <div className="w-2 h-2 rounded-full bg-destructive" />
+              <span className="text-sm text-destructive">{error}</span>
+            </>
+          ) : (
+            <>
+              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-sm text-muted-foreground">DuckDB Ready</span>
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-2 ml-auto">
+          <Badge variant="outline" className="text-xs">
+            <Database className="w-3 h-3 mr-1" />
+            In-Browser OLAP
+          </Badge>
+        </div>
+      </div>
+
+      <div className="flex flex-1 gap-4 min-h-0">
+        {/* Left sidebar - Tables */}
+        <div className="w-64 flex flex-col gap-3">
+          <Card className="flex-1 flex flex-col min-h-0">
+            <CardHeader className="py-3 px-4">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <TableIcon className="w-4 h-4" />
+                  Tables
+                </CardTitle>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => refreshTables()}
+                  disabled={!ready}
+                >
+                  <RefreshCw className="w-3 h-3" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="flex-1 p-0 min-h-0">
+              <ScrollArea className="h-full px-4 pb-4">
+                {tables.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-4">
+                    No tables loaded
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {tables.map((table) => (
+                      <div
+                        key={table.name}
+                        className="p-2 rounded-md bg-muted/50 border border-border text-xs"
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-medium truncate">{table.name}</span>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Drop Table</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to drop "{table.name}"? This cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => handleDropTable(table.name)}
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                  Drop
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                        <div className="text-muted-foreground">
+                          {table.rowCount.toLocaleString()} rows
+                        </div>
+                        <div className="mt-1 space-y-0.5">
+                          {table.columns.slice(0, 5).map((col) => (
+                            <div key={col.name} className="flex justify-between text-muted-foreground">
+                              <span className="truncate">{col.name}</span>
+                              <span className="text-[10px] uppercase opacity-60">{col.type}</span>
+                            </div>
+                          ))}
+                          {table.columns.length > 5 && (
+                            <div className="text-muted-foreground opacity-60">
+                              +{table.columns.length - 5} more columns
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+
+          {/* Upload section */}
+          <Card>
+            <CardContent className="p-3">
+              <input
+                type="file"
+                id="file-upload"
+                className="hidden"
+                accept=".csv,.tsv,.parquet,.json,.jsonl,.ndjson"
+                multiple
+                onChange={handleFileUpload}
+                disabled={!ready || isUploading}
+              />
+              <label htmlFor="file-upload">
+                <Button
+                  variant="secondary"
+                  className="w-full gap-2"
+                  disabled={!ready || isUploading}
+                  asChild
+                >
+                  <span>
+                    {isUploading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4" />
+                    )}
+                    Upload Data
+                  </span>
+                </Button>
+              </label>
+              <p className="text-[10px] text-muted-foreground text-center mt-2">
+                CSV, Parquet, JSON
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main content */}
+        <div className="flex-1 flex flex-col gap-4 min-w-0">
+          {/* Query editor */}
+          <div className="h-48 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={handleExecute}
+                disabled={isExecuting || !query.trim() || !ready}
+                className="gap-2"
+              >
+                {isExecuting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4" />
+                )}
+                Execute
+              </Button>
+              <Button variant="secondary" onClick={loadSampleQuery} className="gap-2">
+                <FileSpreadsheet className="w-4 h-4" />
+                Sample Query
+              </Button>
+              {result && (
+                <Button variant="secondary" onClick={handleExportCSV} className="gap-2">
+                  <Download className="w-4 h-4" />
+                  Export CSV
+                </Button>
+              )}
+              {result && (
+                <div className="ml-auto flex items-center gap-4 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <TableIcon className="w-4 h-4" />
+                    {result.rowCount.toLocaleString()} rows
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Clock className="w-4 h-4" />
+                    {result.executionTime.toFixed(2)}ms
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="flex-1 border border-border rounded-lg overflow-hidden">
+              <CodeEditor
+                value={query}
+                onChange={setQuery}
+                placeholder="Enter SQL query..."
+                language="snowflake"
+                label="Query"
+              />
+            </div>
+          </div>
+
+          {/* Results area */}
+          <div className="flex-1 flex flex-col min-h-0">
+            {queryError ? (
+              <Card className="border-destructive">
+                <CardContent className="p-4">
+                  <p className="text-sm text-destructive font-mono">{queryError}</p>
+                </CardContent>
+              </Card>
+            ) : result ? (
+              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'results' | 'visualize')} className="flex-1 flex flex-col min-h-0">
+                <TabsList className="w-fit">
+                  <TabsTrigger value="results" className="gap-2">
+                    <TableIcon className="w-4 h-4" />
+                    Results
+                  </TabsTrigger>
+                  <TabsTrigger value="visualize" className="gap-2">
+                    <BarChart3 className="w-4 h-4" />
+                    Visualize
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="results" className="flex-1 mt-2 min-h-0">
+                  <Card className="h-full flex flex-col">
+                    <ScrollArea className="flex-1">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            {result.columns.map((col) => (
+                              <TableHead key={col} className="font-mono text-xs whitespace-nowrap">
+                                {col}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {result.rows.slice(0, 1000).map((row, i) => (
+                            <TableRow key={i}>
+                              {result.columns.map((col) => (
+                                <TableCell key={col} className="font-mono text-xs py-1 whitespace-nowrap">
+                                  {formatValue(row[col])}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      {result.rowCount > 1000 && (
+                        <p className="text-xs text-muted-foreground text-center py-2">
+                          Showing first 1,000 of {result.rowCount.toLocaleString()} rows
+                        </p>
+                      )}
+                    </ScrollArea>
+                  </Card>
+                </TabsContent>
+                <TabsContent value="visualize" className="flex-1 mt-2 min-h-0">
+                  <DataVisualizer data={result} />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <Card className="flex-1 flex items-center justify-center">
+                <div className="text-center text-muted-foreground">
+                  <Database className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                  <p className="text-sm">Upload data and run a query to see results</p>
+                  <p className="text-xs mt-1">Supports CSV, Parquet, and JSON files</p>
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function formatValue(value: any): string {
+  if (value === null || value === undefined) {
+    return 'NULL';
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
+  return String(value);
+}
