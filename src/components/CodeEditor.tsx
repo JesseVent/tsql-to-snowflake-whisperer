@@ -1,5 +1,6 @@
-import { useCallback, useRef, useEffect } from "react";
+import { useCallback, useRef, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { highlightSql } from "@/lib/sqlSyntaxHighlighter";
 
 interface CodeEditorProps {
   value: string;
@@ -21,10 +22,16 @@ export function CodeEditor({
   label,
 }: CodeEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
 
   const lines = value.split("\n");
   const lineCount = Math.max(lines.length, 1);
+
+  const highlightedCode = useMemo(() => {
+    if (!value) return '';
+    return highlightSql(value);
+  }, [value]);
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -34,8 +41,14 @@ export function CodeEditor({
   );
 
   const handleScroll = useCallback(() => {
-    if (textareaRef.current && lineNumbersRef.current) {
-      lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+    if (textareaRef.current) {
+      if (lineNumbersRef.current) {
+        lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+      }
+      if (highlightRef.current) {
+        highlightRef.current.scrollTop = textareaRef.current.scrollTop;
+        highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
+      }
     }
   }, []);
 
@@ -48,7 +61,6 @@ export function CodeEditor({
         const end = textarea.selectionEnd;
         const newValue = value.substring(0, start) + "    " + value.substring(end);
         onChange?.(newValue);
-        // Set cursor position after tab
         setTimeout(() => {
           textarea.selectionStart = textarea.selectionEnd = start + 4;
         }, 0);
@@ -96,23 +108,38 @@ export function CodeEditor({
           ))}
         </div>
 
-        {/* Editor */}
+        {/* Editor with syntax highlighting */}
         <div className="relative flex-1 overflow-hidden">
+          {/* Syntax highlighted layer */}
+          <div
+            ref={highlightRef}
+            className={cn(
+              "absolute inset-0 w-full h-full p-4 font-mono text-sm leading-6",
+              "pointer-events-none overflow-auto whitespace-pre-wrap break-words",
+              "scrollbar-thin"
+            )}
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: highlightedCode || `<span class="text-muted-foreground/50">${placeholder}</span>` }}
+          />
+          
+          {/* Transparent textarea for editing */}
           <textarea
             ref={textareaRef}
             value={value}
             onChange={handleChange}
             onScroll={handleScroll}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder}
+            placeholder={!value ? placeholder : undefined}
             readOnly={readOnly}
             spellCheck={false}
             className={cn(
               "absolute inset-0 w-full h-full p-4 font-mono text-sm leading-6",
-              "bg-transparent text-foreground resize-none outline-none",
+              "bg-transparent text-transparent caret-foreground resize-none outline-none",
               "placeholder:text-muted-foreground/50",
               "scrollbar-thin",
-              readOnly && "cursor-default"
+              readOnly && "cursor-default",
+              // Hide placeholder when we have syntax highlighted content
+              value && "placeholder:text-transparent"
             )}
           />
         </div>
