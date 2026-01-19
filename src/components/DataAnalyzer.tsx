@@ -47,6 +47,7 @@ import { FakeDataGenerator } from './FakeDataGenerator';
 import { ExternalDataLoader } from './ExternalDataLoader';
 import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 import { SchemaExplorer } from './SchemaExplorer';
+import { QueryBuilder } from './QueryBuilder';
 
 interface QueryResult {
   columns: string[];
@@ -105,6 +106,27 @@ export function DataAnalyzer() {
       setIsExecuting(false);
     }
   }, [query, runQuery]);
+
+  const executeQuery = useCallback(async (sql: string) => {
+    if (!sql.trim()) return;
+
+    setQuery(sql);
+    setIsExecuting(true);
+    setQueryError(null);
+    setResult(null);
+
+    try {
+      const queryResult = await runQuery(sql);
+      setResult(queryResult);
+      toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Query execution failed';
+      setQueryError(message);
+      toast.error(message);
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [runQuery]);
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -425,6 +447,22 @@ export function DataAnalyzer() {
               />
               <p className="text-[10px] text-muted-foreground text-center mt-2">
                 Browse all tables & columns
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Query Builder */}
+          <Card>
+            <CardContent className="p-3">
+              <QueryBuilder
+                tables={tables}
+                onExecuteQuery={executeQuery}
+                onInsertQuery={(sql) => {
+                  setQuery(sql);
+                }}
+              />
+              <p className="text-[10px] text-muted-foreground text-center mt-2">
+                Build queries visually
               </p>
             </CardContent>
           </Card>
