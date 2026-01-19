@@ -6,6 +6,7 @@ import { BatchUpload } from "./BatchUpload";
 import { ExportMenu } from "./ExportMenu";
 import { DiffView } from "./DiffView";
 import { KeyboardShortcutsHelp } from "./KeyboardShortcutsHelp";
+import { SnippetManager } from "./SnippetManager";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
 import { usePyodide } from "@/hooks/usePyodide";
@@ -20,7 +21,8 @@ import {
   FileCode,
   Zap,
   Upload,
-  GitCompare
+  GitCompare,
+  Code2
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +58,7 @@ export function TranslatorPanel() {
   const [result, setResult] = useState<TranslationResponse | null>(null);
   const [showBatchUpload, setShowBatchUpload] = useState(false);
   const [showDiffView, setShowDiffView] = useState(false);
+  const [showSnippetManager, setShowSnippetManager] = useState(false);
   
   const { ready: pyodideReady, loading: pyodideLoading, error: pyodideError, progress, runPython } = usePyodide();
 
@@ -198,7 +201,16 @@ export function TranslatorPanel() {
             className="gap-2"
           >
             <Upload className="w-4 h-4" />
-            Batch Upload
+            Batch
+          </Button>
+
+          <Button
+            variant="secondary"
+            onClick={() => setShowSnippetManager(true)}
+            className="gap-2"
+          >
+            <Code2 className="w-4 h-4" />
+            Snippets
           </Button>
           
           <Button
@@ -297,6 +309,18 @@ export function TranslatorPanel() {
           original={inputSQL}
           translated={outputSQL}
           onClose={() => setShowDiffView(false)}
+        />
+      )}
+
+      {/* Snippet Manager Modal */}
+      {showSnippetManager && (
+        <SnippetManager
+          onClose={() => setShowSnippetManager(false)}
+          onUseSnippet={(sql) => {
+            setInputSQL(sql);
+            setOutputSQL("");
+            setResult(null);
+          }}
         />
       )}
     </div>
