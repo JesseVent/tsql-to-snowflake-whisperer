@@ -40,10 +40,12 @@ import {
   Wand2,
   HardDriveDownload,
   HardDriveUpload,
+  Globe,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
 import { FakeDataGenerator } from './FakeDataGenerator';
+import { ExternalDataLoader } from './ExternalDataLoader';
 
 interface QueryResult {
   columns: string[];
@@ -59,12 +61,15 @@ export function DataAnalyzer() {
     error,
     progress,
     tables,
+    extensionsLoaded,
     runQuery,
     loadFile,
     dropTable,
     refreshTables,
     exportDatabase,
     importDatabase,
+    loadFromUrl,
+    loadFromS3,
   } = useDuckDB();
 
   const [query, setQuery] = useState('');
@@ -74,6 +79,7 @@ export function DataAnalyzer() {
   const [isUploading, setIsUploading] = useState(false);
   const [activeTab, setActiveTab] = useState<'results' | 'visualize'>('results');
   const [showFakeDataGenerator, setShowFakeDataGenerator] = useState(false);
+  const [showExternalLoader, setShowExternalLoader] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
@@ -227,6 +233,11 @@ export function DataAnalyzer() {
           )}
         </div>
         <div className="flex items-center gap-2 ml-auto">
+          {extensionsLoaded.length > 0 && (
+            <Badge variant="secondary" className="text-xs">
+              {extensionsLoaded.join(', ')}
+            </Badge>
+          )}
           <Badge variant="outline" className="text-xs">
             <Database className="w-3 h-3 mr-1" />
             In-Browser OLAP
@@ -354,6 +365,24 @@ export function DataAnalyzer() {
               </label>
               <p className="text-[10px] text-muted-foreground text-center mt-2">
                 CSV, Parquet, JSON
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* External Data Sources */}
+          <Card>
+            <CardContent className="p-3">
+              <Button
+                variant="secondary"
+                className="w-full gap-2"
+                disabled={!ready}
+                onClick={() => setShowExternalLoader(true)}
+              >
+                <Globe className="w-4 h-4" />
+                External Data
+              </Button>
+              <p className="text-[10px] text-muted-foreground text-center mt-2">
+                URLs, S3, Samples
               </p>
             </CardContent>
           </Card>
@@ -552,6 +581,15 @@ export function DataAnalyzer() {
         onOpenChange={setShowFakeDataGenerator}
         runQuery={runQuery}
         onComplete={refreshTables}
+      />
+
+      {/* External Data Loader Modal */}
+      <ExternalDataLoader
+        open={showExternalLoader}
+        onOpenChange={setShowExternalLoader}
+        onLoadFromUrl={loadFromUrl}
+        onLoadFromS3={loadFromS3}
+        disabled={!ready}
       />
     </div>
   );

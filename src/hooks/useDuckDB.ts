@@ -6,6 +6,7 @@ interface DuckDBState {
   loading: boolean;
   error: string | null;
   progress: string;
+  extensionsLoaded: string[];
 }
 
 interface QueryResult {
@@ -21,12 +22,25 @@ interface TableInfo {
   rowCount: number;
 }
 
+interface S3Config {
+  bucket: string;
+  path: string;
+  format: string;
+  tableName: string;
+  region?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  endpoint?: string;
+  usePublic?: boolean;
+}
+
 export function useDuckDB() {
   const [state, setState] = useState<DuckDBState>({
     ready: false,
     loading: true,
     error: null,
     progress: 'Initializing DuckDB...',
+    extensionsLoaded: [],
   });
   const [tables, setTables] = useState<TableInfo[]>([]);
   
@@ -74,6 +88,7 @@ export function useDuckDB() {
           loading: false,
           error: null,
           progress: 'Ready',
+          extensionsLoaded: [],
         });
       } catch (error) {
         if (!mounted) return;
@@ -82,6 +97,7 @@ export function useDuckDB() {
           loading: false,
           error: error instanceof Error ? error.message : 'Failed to initialize DuckDB',
           progress: '',
+          extensionsLoaded: [],
         });
       }
     }
@@ -322,6 +338,128 @@ export function useDuckDB() {
     await refreshTables();
   }, [refreshTables]);
 
+  // Load and install httpfs extension for remote data access
+  const loadHttpfsExtension = useCallback(async (): Promise<void> => {
+    if (!connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    if (state.extensionsLoaded.includes('httpfs')) {
+      return; // Already loaded
+    }
+
+    try {
+      await connRef.current.query(`INSTALL httpfs`);
+      await connRef.current.query(`LOAD httpfs`);
+      setState(s => ({
+        ...s,
+        extensionsLoaded: [...s.extensionsLoaded, 'httpfs'],
+      }));
+    } catch (err) {
+      // Extension might already be installed/loaded
+      console.warn('httpfs extension load warning:', err);
+    }
+  }, [state.extensionsLoaded]);
+
+  // Load data from a remote URL (CSV, Parquet, JSON)
+  const loadFromUrl = useCallback(async (url: string, format: string, tableName: string): Promise<void> => {
+    if (!connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    // Ensure httpfs is loaded for remote access
+    await loadHttpfsExtension();
+
+    const cleanTableName = tableName.replace(/[^a-zA-Z0-9_]/g, '_');
+
+    let readFunction: string;
+    switch (format.toLowerCase()) {
+      case 'parquet':
+        readFunction = `read_parquet('${url}')`;
+        break;
+      case 'csv':
+        readFunction = `read_csv_auto('${url}')`;
+        break;
+      case 'json':
+        readFunction = `read_json_auto('${url}')`;
+        break;
+      case 'ndjson':
+      case 'jsonl':
+        readFunction = `read_json_auto('${url}', format='newline_delimited')`;
+        break;
+      default:
+        readFunction = `read_csv_auto('${url}')`;
+    }
+
+    await connRef.current.query(`
+      CREATE OR REPLACE TABLE "${cleanTableName}" AS 
+      SELECT * FROM ${readFunction}
+    `);
+
+    await refreshTables();
+  }, [loadHttpfsExtension, refreshTables]);
+
+  // Load data from S3 bucket
+  const loadFromS3 = useCallback(async (config: S3Config): Promise<void> => {
+    if (!connRef.current) {
+      throw new Error('DuckDB not initialized');
+    }
+
+    // Ensure httpfs is loaded
+    await loadHttpfsExtension();
+
+    const cleanTableName = config.tableName.replace(/[^a-zA-Z0-9_]/g, '_');
+
+    // Configure S3 credentials if provided
+    if (config.accessKeyId && config.secretAccessKey) {
+      await connRef.current.query(`
+        SET s3_region='${config.region || 'us-east-1'}';
+        SET s3_access_key_id='${config.accessKeyId}';
+        SET s3_secret_access_key='${config.secretAccessKey}';
+      `);
+      
+      if (config.endpoint) {
+        await connRef.current.query(`SET s3_endpoint='${config.endpoint}';`);
+        await connRef.current.query(`SET s3_url_style='path';`);
+      }
+    }
+
+    const s3Path = `s3://${config.bucket}/${config.path}`;
+
+    let readFunction: string;
+    switch (config.format.toLowerCase()) {
+      case 'parquet':
+        readFunction = `read_parquet('${s3Path}')`;
+        break;
+      case 'csv':
+        readFunction = `read_csv_auto('${s3Path}')`;
+        break;
+      case 'json':
+        readFunction = `read_json_auto('${s3Path}')`;
+        break;
+      case 'iceberg':
+        // Iceberg tables require special handling
+        readFunction = `iceberg_scan('${s3Path}')`;
+        // Try to load iceberg extension
+        try {
+          await connRef.current.query(`INSTALL iceberg`);
+          await connRef.current.query(`LOAD iceberg`);
+        } catch (err) {
+          console.warn('Iceberg extension warning:', err);
+        }
+        break;
+      default:
+        readFunction = `read_parquet('${s3Path}')`;
+    }
+
+    await connRef.current.query(`
+      CREATE OR REPLACE TABLE "${cleanTableName}" AS 
+      SELECT * FROM ${readFunction}
+    `);
+
+    await refreshTables();
+  }, [loadHttpfsExtension, refreshTables]);
+
   return {
     ...state,
     tables,
@@ -331,6 +469,8 @@ export function useDuckDB() {
     refreshTables,
     exportDatabase,
     importDatabase,
+    loadFromUrl,
+    loadFromS3,
     db: dbRef.current,
   };
 }
