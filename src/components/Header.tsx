@@ -1,4 +1,5 @@
 import { Database, Snowflake, ArrowRight, Zap } from "lucide-react";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface HeaderProps {
   isConnected: boolean;
@@ -37,15 +38,19 @@ export function Header({ isConnected }: HeaderProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div
-              className={`w-2 h-2 rounded-full ${
-                isConnected ? "bg-success animate-pulse" : "bg-warning"
-              }`}
-            />
-            <span className="text-xs text-muted-foreground">
-              {isConnected ? "API Connected" : "Demo Mode"}
-            </span>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  isConnected ? "bg-success animate-pulse" : "bg-warning"
+                }`}
+              />
+              <span className="text-xs text-muted-foreground">
+                {isConnected ? "API Connected" : "Demo Mode"}
+              </span>
+            </div>
+            
+            <ThemeToggle />
           </div>
         </div>
       </div>
