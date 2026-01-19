@@ -1,14 +1,16 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { CodeEditor } from "./CodeEditor";
 import { OptionsPanel } from "./OptionsPanel";
 import { WarningsPanel } from "./WarningsPanel";
 import { BatchUpload } from "./BatchUpload";
 import { ExportMenu } from "./ExportMenu";
 import { DiffView } from "./DiffView";
+import { KeyboardShortcutsHelp } from "./KeyboardShortcutsHelp";
 import { Button } from "@/components/ui/button";
 import { TranslationOptions, TranslationResponse } from "@/types/sql";
 import { usePyodide } from "@/hooks/usePyodide";
 import { translateWithSQLGlot } from "@/lib/sqlglotTranslator";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { 
   Play, 
   Copy, 
@@ -22,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SAMPLE_TSQL = `-- Sample T-SQL Query
 SELECT TOP 100
@@ -108,6 +111,30 @@ export function TranslatorPanel() {
     toast.info("Sample T-SQL loaded");
   }, []);
 
+  const handleToggleDiff = useCallback(() => {
+    if (inputSQL && outputSQL) {
+      setShowDiffView(prev => !prev);
+    }
+  }, [inputSQL, outputSQL]);
+
+  const handleToggleBatch = useCallback(() => {
+    if (pyodideReady) {
+      setShowBatchUpload(prev => !prev);
+    }
+  }, [pyodideReady]);
+
+  // Keyboard shortcuts
+  const shortcuts = useMemo(() => [
+    { key: 'Enter', ctrl: true, action: handleTranslate, description: 'Translate SQL' },
+    { key: 'c', ctrl: true, shift: true, action: handleCopy, description: 'Copy output' },
+    { key: 'x', ctrl: true, shift: true, action: handleClear, description: 'Clear all' },
+    { key: 'd', ctrl: true, shift: true, action: handleToggleDiff, description: 'Toggle diff view' },
+    { key: 'b', ctrl: true, shift: true, action: handleToggleBatch, description: 'Open batch upload' },
+    { key: 's', ctrl: true, shift: true, action: handleLoadSample, description: 'Load sample' },
+  ], [handleTranslate, handleCopy, handleClear, handleToggleDiff, handleToggleBatch, handleLoadSample]);
+
+  useKeyboardShortcuts(shortcuts);
+
   return (
     <div className="flex flex-col h-full gap-4 p-4">
       {/* Status bar */}
@@ -130,10 +157,13 @@ export function TranslatorPanel() {
             </>
           )}
         </div>
-        <Badge variant="outline" className="ml-auto text-xs">
-          <Zap className="w-3 h-3 mr-1" />
-          In-Browser Python
-        </Badge>
+        <div className="flex items-center gap-2 ml-auto">
+          <Badge variant="outline" className="text-xs">
+            <Zap className="w-3 h-3 mr-1" />
+            In-Browser Python
+          </Badge>
+          <KeyboardShortcutsHelp />
+        </div>
       </div>
 
       {/* Top toolbar */}
