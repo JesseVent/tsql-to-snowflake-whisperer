@@ -36,7 +36,6 @@ import {
   Clock,
   FileSpreadsheet,
   RefreshCw,
-  Download,
   Wand2,
   HardDriveDownload,
   HardDriveUpload,
@@ -46,6 +45,7 @@ import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
 import { FakeDataGenerator } from './FakeDataGenerator';
 import { ExternalDataLoader } from './ExternalDataLoader';
+import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 
 interface QueryResult {
   columns: string[];
@@ -130,32 +130,6 @@ export function DataAnalyzer() {
       toast.error('Failed to drop table');
     }
   }, [dropTable]);
-
-  const handleExportCSV = useCallback(() => {
-    if (!result) return;
-
-    const headers = result.columns.join(',');
-    const rows = result.rows.map(row => 
-      result.columns.map(col => {
-        const val = row[col];
-        if (val === null || val === undefined) return '';
-        if (typeof val === 'string' && (val.includes(',') || val.includes('"'))) {
-          return `"${val.replace(/"/g, '""')}"`;
-        }
-        return String(val);
-      }).join(',')
-    );
-    
-    const csv = [headers, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'query_result.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success('Exported to CSV');
-  }, [result]);
 
   const handleExportDatabase = useCallback(async () => {
     if (tables.length === 0) {
@@ -281,34 +255,41 @@ export function DataAnalyzer() {
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-medium truncate">{table.name}</span>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-5 w-5 text-muted-foreground hover:text-destructive"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Drop Table</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to drop "{table.name}"? This cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleDropTable(table.name)}
-                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          <div className="flex items-center gap-1">
+                            <TableExportMenu
+                              tableName={table.name}
+                              runQuery={runQuery}
+                              disabled={!ready}
+                            />
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-5 w-5 text-muted-foreground hover:text-destructive"
                                 >
-                                  Drop
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                  <Trash2 className="w-3 h-3" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Drop Table</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to drop "{table.name}"? This cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleDropTable(table.name)}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  >
+                                    Drop
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </div>
                         <div className="text-muted-foreground">
                           {table.rowCount.toLocaleString()} rows
@@ -475,10 +456,7 @@ export function DataAnalyzer() {
                 Sample Query
               </Button>
               {result && (
-                <Button variant="secondary" onClick={handleExportCSV} className="gap-2">
-                  <Download className="w-4 h-4" />
-                  Export CSV
-                </Button>
+                <QueryResultExportMenu result={result} />
               )}
               {result && (
                 <div className="ml-auto flex items-center gap-4 text-sm text-muted-foreground">
