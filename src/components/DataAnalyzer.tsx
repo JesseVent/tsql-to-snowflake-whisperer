@@ -46,6 +46,7 @@ import { DataVisualizer } from './DataVisualizer';
 import { FakeDataGenerator } from './FakeDataGenerator';
 import { ExternalDataLoader } from './ExternalDataLoader';
 import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
+import { SchemaExplorer } from './SchemaExplorer';
 
 interface QueryResult {
   columns: string[];
@@ -408,6 +409,22 @@ export function DataAnalyzer() {
               </Button>
               <p className="text-[10px] text-muted-foreground text-center mt-2">
                 Create tables with fake data
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Schema Explorer */}
+          <Card>
+            <CardContent className="p-3">
+              <SchemaExplorer
+                tables={tables}
+                extensionsLoaded={extensionsLoaded}
+                onPreviewTable={(tableName) => {
+                  setQuery(`SELECT * FROM "${tableName}" LIMIT 100`);
+                }}
+              />
+              <p className="text-[10px] text-muted-foreground text-center mt-2">
+                Browse all tables & columns
               </p>
             </CardContent>
           </Card>
