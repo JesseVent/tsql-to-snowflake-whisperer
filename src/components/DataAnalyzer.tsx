@@ -554,7 +554,12 @@ export function DataAnalyzer() {
                 <FileSpreadsheet className="w-4 h-4" />
                 Sample Query
               </Button>
-              {result && (
+              <QueryHistoryDropdown
+                history={history}
+                onSelectQuery={(sql) => setQuery(sql)}
+                onExecuteQuery={executeQuery}
+                onClearHistory={clearHistory}
+              />
                 <QueryResultExportMenu result={result} />
               )}
               {result && (
