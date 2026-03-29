@@ -98,15 +98,17 @@ export function DataAnalyzer() {
     try {
       const queryResult = await runQuery(query);
       setResult(queryResult);
+      addEntry({ sql: query, executionTime: queryResult.executionTime, rowCount: queryResult.rowCount });
       toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Query execution failed';
       setQueryError(message);
+      addEntry({ sql: query, error: message });
       toast.error(message);
     } finally {
       setIsExecuting(false);
     }
-  }, [query, runQuery]);
+  }, [query, runQuery, addEntry]);
 
   const executeQuery = useCallback(async (sql: string) => {
     if (!sql.trim()) return;
