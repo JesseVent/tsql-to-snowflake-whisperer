@@ -48,6 +48,7 @@ import { ExternalDataLoader } from './ExternalDataLoader';
 import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 import { SchemaExplorer } from './SchemaExplorer';
 import { QueryBuilder } from './QueryBuilder';
+import { QueryHistoryDropdown, useQueryHistory } from './QueryHistory';
 
 interface QueryResult {
   columns: string[];
@@ -86,7 +87,7 @@ export function DataAnalyzer() {
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingSQLite, setIsExportingSQLite] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-
+  const { history, addEntry, clearHistory } = useQueryHistory();
   const handleExecute = useCallback(async () => {
     if (!query.trim()) return;
 
@@ -97,15 +98,17 @@ export function DataAnalyzer() {
     try {
       const queryResult = await runQuery(query);
       setResult(queryResult);
+      addEntry({ sql: query, executionTime: queryResult.executionTime, rowCount: queryResult.rowCount });
       toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Query execution failed';
       setQueryError(message);
+      addEntry({ sql: query, error: message });
       toast.error(message);
     } finally {
       setIsExecuting(false);
     }
-  }, [query, runQuery]);
+  }, [query, runQuery, addEntry]);
 
   const executeQuery = useCallback(async (sql: string) => {
     if (!sql.trim()) return;
@@ -118,15 +121,17 @@ export function DataAnalyzer() {
     try {
       const queryResult = await runQuery(sql);
       setResult(queryResult);
+      addEntry({ sql, executionTime: queryResult.executionTime, rowCount: queryResult.rowCount });
       toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Query execution failed';
       setQueryError(message);
+      addEntry({ sql, error: message });
       toast.error(message);
     } finally {
       setIsExecuting(false);
     }
-  }, [runQuery]);
+  }, [runQuery, addEntry]);
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -549,6 +554,12 @@ export function DataAnalyzer() {
                 <FileSpreadsheet className="w-4 h-4" />
                 Sample Query
               </Button>
+              <QueryHistoryDropdown
+                history={history}
+                onSelectQuery={(sql) => setQuery(sql)}
+                onExecuteQuery={executeQuery}
+                onClearHistory={clearHistory}
+              />
               {result && (
                 <QueryResultExportMenu result={result} />
               )}
