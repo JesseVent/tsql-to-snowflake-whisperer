@@ -48,6 +48,7 @@ import { ExternalDataLoader } from './ExternalDataLoader';
 import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 import { SchemaExplorer } from './SchemaExplorer';
 import { QueryBuilder } from './QueryBuilder';
+import { QueryHistoryDropdown, useQueryHistory } from './QueryHistory';
 
 interface QueryResult {
   columns: string[];
