@@ -560,6 +560,7 @@ export function DataAnalyzer() {
                 onExecuteQuery={executeQuery}
                 onClearHistory={clearHistory}
               />
+              {result && (
                 <QueryResultExportMenu result={result} />
               )}
               {result && (
