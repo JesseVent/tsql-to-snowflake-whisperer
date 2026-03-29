@@ -121,15 +121,17 @@ export function DataAnalyzer() {
     try {
       const queryResult = await runQuery(sql);
       setResult(queryResult);
+      addEntry({ sql, executionTime: queryResult.executionTime, rowCount: queryResult.rowCount });
       toast.success(`Query executed in ${queryResult.executionTime.toFixed(2)}ms`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Query execution failed';
       setQueryError(message);
+      addEntry({ sql, error: message });
       toast.error(message);
     } finally {
       setIsExecuting(false);
     }
-  }, [runQuery]);
+  }, [runQuery, addEntry]);
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
