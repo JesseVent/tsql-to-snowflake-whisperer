@@ -686,6 +686,18 @@ export function DataAnalyzer() {
         onLoadFromS3={loadFromS3}
         disabled={!ready}
       />
+
+      {/* Agentic Optimizer */}
+      <AgenticOptimizer
+        open={showOptimizer}
+        onOpenChange={setShowOptimizer}
+        initialQuery={query}
+        runQuery={runQuery}
+        onApplyOptimized={(sql) => {
+          setQuery(sql);
+          setShowOptimizer(false);
+        }}
+      />
     </div>
   );
 }
