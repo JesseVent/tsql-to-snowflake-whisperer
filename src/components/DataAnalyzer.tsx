@@ -562,6 +562,15 @@ export function DataAnalyzer() {
                 onExecuteQuery={executeQuery}
                 onClearHistory={clearHistory}
               />
+              <Button
+                variant="secondary"
+                onClick={() => setShowOptimizer(true)}
+                disabled={!ready || !query.trim()}
+                className="gap-2"
+              >
+                <Bot className="w-4 h-4" />
+                Optimize
+              </Button>
               {result && (
                 <QueryResultExportMenu result={result} />
               )}
