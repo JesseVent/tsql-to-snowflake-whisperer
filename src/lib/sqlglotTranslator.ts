@@ -1,4 +1,15 @@
-import { TranslationOptions, TranslationResponse } from '@/types/sql';
+import { TranslationOptions, TranslationResponse, TargetDialect } from '@/types/sql';
+
+function dialectToSqlglot(dialect: TargetDialect): string {
+  const map: Record<TargetDialect, string> = {
+    snowflake: 'snowflake',
+    postgres: 'postgres',
+    duckdb: 'duckdb',
+    ansi: '',
+    teradata: 'teradata',
+  };
+  return map[dialect] || '';
+}
 
 export async function translateWithSQLGlot(
   sql: string,
