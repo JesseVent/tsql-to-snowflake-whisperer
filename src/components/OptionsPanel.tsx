@@ -1,6 +1,7 @@
-import { TranslationOptions } from "@/types/sql";
+import { TranslationOptions, TARGET_DIALECTS, TargetDialect } from "@/types/sql";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Settings2 } from "lucide-react";
 
 interface OptionsPanelProps {
