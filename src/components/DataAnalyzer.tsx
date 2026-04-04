@@ -49,6 +49,7 @@ import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 import { SchemaExplorer } from './SchemaExplorer';
 import { QueryBuilder } from './QueryBuilder';
 import { QueryHistoryDropdown, useQueryHistory } from './QueryHistory';
+import { AgenticOptimizer } from './AgenticOptimizer';
 
 interface QueryResult {
   columns: string[];
