@@ -90,6 +90,7 @@ export function DataAnalyzer() {
   const [isImporting, setIsImporting] = useState(false);
   const { history, addEntry, clearHistory } = useQueryHistory();
   const [showOptimizer, setShowOptimizer] = useState(false);
+  const handleExecute = useCallback(async () => {
     if (!query.trim()) return;
 
     setIsExecuting(true);
