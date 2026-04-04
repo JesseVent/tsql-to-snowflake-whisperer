@@ -70,8 +70,8 @@ try:
                 warnings.append("Converted COUNT(DISTINCT) to APPROX_COUNT_DISTINCT for better performance")
         ` : ''}
         
-        # Transpile to Snowflake
-        transpiled = statement.sql(dialect="snowflake", pretty=${options.formatOutput ? 'True' : 'False'})
+        # Transpile to target dialect
+        transpiled = statement.sql(dialect="${dialectToSqlglot(options.targetDialect)}", pretty=${options.formatOutput ? 'True' : 'False'})
         results.append(transpiled)
     
     final_sql = ";\\n\\n".join(results) + ";" if results else ""
