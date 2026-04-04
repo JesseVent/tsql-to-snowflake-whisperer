@@ -27,6 +27,34 @@ export function OptionsPanel({ options, onChange }: OptionsPanelProps) {
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-0.5">
+            <Label htmlFor="dialect" className="text-sm font-normal">
+              Target Dialect
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              SQL dialect to translate to
+            </p>
+          </div>
+          <Select
+            value={options.targetDialect}
+            onValueChange={(value) =>
+              updateOption("targetDialect", value as TargetDialect)
+            }
+          >
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TARGET_DIALECTS.map((d) => (
+                <SelectItem key={d.value} value={d.value}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
             <Label htmlFor="uppercase" className="text-sm font-normal">
               Uppercase Identifiers
             </Label>

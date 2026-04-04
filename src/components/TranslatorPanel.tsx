@@ -47,6 +47,7 @@ const defaultOptions: TranslationOptions = {
   convertDistinctToApprox: true,
   optimizeForSnowflake: true,
   formatOutput: true,
+  targetDialect: 'snowflake',
 };
 
 export function TranslatorPanel() {
