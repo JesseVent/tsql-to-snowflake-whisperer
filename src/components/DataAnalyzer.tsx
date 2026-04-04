@@ -40,6 +40,7 @@ import {
   HardDriveDownload,
   HardDriveUpload,
   Globe,
+  Bot,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
