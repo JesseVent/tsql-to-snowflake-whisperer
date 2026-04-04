@@ -89,7 +89,7 @@ export function DataAnalyzer() {
   const [isExportingSQLite, setIsExportingSQLite] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const { history, addEntry, clearHistory } = useQueryHistory();
-  const handleExecute = useCallback(async () => {
+  const [showOptimizer, setShowOptimizer] = useState(false);
     if (!query.trim()) return;
 
     setIsExecuting(true);
