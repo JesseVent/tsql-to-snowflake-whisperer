@@ -40,6 +40,7 @@ import {
   HardDriveDownload,
   HardDriveUpload,
   Globe,
+  Bot,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataVisualizer } from './DataVisualizer';
@@ -49,6 +50,7 @@ import { TableExportMenu, QueryResultExportMenu } from './TableExportMenu';
 import { SchemaExplorer } from './SchemaExplorer';
 import { QueryBuilder } from './QueryBuilder';
 import { QueryHistoryDropdown, useQueryHistory } from './QueryHistory';
+import { AgenticOptimizer } from './AgenticOptimizer';
 
 interface QueryResult {
   columns: string[];
@@ -88,6 +90,7 @@ export function DataAnalyzer() {
   const [isExportingSQLite, setIsExportingSQLite] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const { history, addEntry, clearHistory } = useQueryHistory();
+  const [showOptimizer, setShowOptimizer] = useState(false);
   const handleExecute = useCallback(async () => {
     if (!query.trim()) return;
 
@@ -560,6 +563,15 @@ export function DataAnalyzer() {
                 onExecuteQuery={executeQuery}
                 onClearHistory={clearHistory}
               />
+              <Button
+                variant="secondary"
+                onClick={() => setShowOptimizer(true)}
+                disabled={!ready || !query.trim()}
+                className="gap-2"
+              >
+                <Bot className="w-4 h-4" />
+                Optimize
+              </Button>
               {result && (
                 <QueryResultExportMenu result={result} />
               )}
@@ -673,6 +685,18 @@ export function DataAnalyzer() {
         onLoadFromUrl={loadFromUrl}
         onLoadFromS3={loadFromS3}
         disabled={!ready}
+      />
+
+      {/* Agentic Optimizer */}
+      <AgenticOptimizer
+        open={showOptimizer}
+        onOpenChange={setShowOptimizer}
+        initialQuery={query}
+        runQuery={runQuery}
+        onApplyOptimized={(sql) => {
+          setQuery(sql);
+          setShowOptimizer(false);
+        }}
       />
     </div>
   );

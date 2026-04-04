@@ -1,6 +1,7 @@
-import { TranslationOptions } from "@/types/sql";
+import { TranslationOptions, TARGET_DIALECTS, TargetDialect } from "@/types/sql";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Settings2 } from "lucide-react";
 
 interface OptionsPanelProps {
@@ -24,6 +25,34 @@ export function OptionsPanel({ options, onChange }: OptionsPanelProps) {
       </div>
 
       <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <Label htmlFor="dialect" className="text-sm font-normal">
+              Target Dialect
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              SQL dialect to translate to
+            </p>
+          </div>
+          <Select
+            value={options.targetDialect}
+            onValueChange={(value) =>
+              updateOption("targetDialect", value as TargetDialect)
+            }
+          >
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TARGET_DIALECTS.map((d) => (
+                <SelectItem key={d.value} value={d.value}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-0.5">
             <Label htmlFor="uppercase" className="text-sm font-normal">

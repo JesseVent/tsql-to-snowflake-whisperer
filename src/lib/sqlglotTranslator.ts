@@ -1,4 +1,15 @@
-import { TranslationOptions, TranslationResponse } from '@/types/sql';
+import { TranslationOptions, TranslationResponse, TargetDialect } from '@/types/sql';
+
+function dialectToSqlglot(dialect: TargetDialect): string {
+  const map: Record<TargetDialect, string> = {
+    snowflake: 'snowflake',
+    postgres: 'postgres',
+    duckdb: 'duckdb',
+    ansi: '',
+    teradata: 'teradata',
+  };
+  return map[dialect] || '';
+}
 
 export async function translateWithSQLGlot(
   sql: string,
@@ -70,8 +81,8 @@ try:
                 warnings.append("Converted COUNT(DISTINCT) to APPROX_COUNT_DISTINCT for better performance")
         ` : ''}
         
-        # Transpile to Snowflake
-        transpiled = statement.sql(dialect="snowflake", pretty=${options.formatOutput ? 'True' : 'False'})
+        # Transpile to target dialect
+        transpiled = statement.sql(dialect="${dialectToSqlglot(options.targetDialect)}", pretty=${options.formatOutput ? 'True' : 'False'})
         results.append(transpiled)
     
     final_sql = ";\\n\\n".join(results) + ";" if results else ""
